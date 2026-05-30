@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bloco Insights · Análise de Mineração</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<style>
+:root{
+  --bg:#0b0d10;
+  --bg-elev:#11151a;
+  --panel:#151a21;
+  --panel-2:#1c232c;
+  --border:#222a34;
+  --text:#e9ecef;
+  --text-dim:#8a94a3;
+  --text-mute:#5b6573;
+  --accent:#f7931a;       /* bitcoin orange */
+  --accent-2:#ffd166;
+  --green:#3ddc97;
+  --red:#ff5a5f;
+  --blue:#6cb8ff;
+  --purple:#b388ff;
+  --pink:#ff8fb1;
+  --teal:#4ecdc4;
+  --grid:rgba(255,255,255,0.04);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:'Fraunces',serif;-webkit-font-smoothing:antialiased}
+body{
+  min-height:100vh;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(247,147,26,0.10), transparent 60%),
+    radial-gradient(900px 500px at -10% 30%, rgba(108,184,255,0.06), transparent 60%),
+    var(--bg);
+  background-attachment:fixed;
+}
+
+/* grain texture overlay */
+body::before{
+  content:"";
+  position:fixed;inset:0;pointer-events:none;z-index:1;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.035 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  opacity:.6;mix-blend-mode:overlay;
+}
+
+.wrap{position:relative;z-index:2;max-width:1400px;margin:0 auto;padding:48px 32px 96px}
+
+/* ============= NAV ============= */
+nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:64px}
+.logo{display:flex;align-items:center;gap:12px;font-family:'JetBrains Mono',monospace;font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim)}
+.logo .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 16px var(--accent)}
+.nav-meta{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-mute);letter-spacing:.08em}
+
+/* ============= HERO ============= */
+.hero{display:grid;grid-template-columns:1.4fr 1fr;gap:64px;align-items:end;margin-bottom:56px}
+.eyebrow{font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin-bottom:24px}
+h1{
+  font-family:'Fraunces',serif;
+  font-weight:400;
+  font-size:clamp(48px,7vw,96px);
+  line-height:.95;
+  letter-spacing:-.03em;
+  margin-bottom:24px;
+}
+h1 em{font-style:italic;color:var(--accent);font-weight:300}
+h1 .slash{color:var(--text-mute);font-weight:300;margin:0 .1em}
+.lede{font-size:18px;line-height:1.6;color:var(--text-dim);max-width:560px}
+
+.hero-right{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-mute);text-align:right;line-height:2}
+.hero-right .row{display:flex;justify-content:space-between;gap:24px;border-bottom:1px dashed var(--border);padding:8px 0}
+.hero-right .row span:last-child{color:var(--text)}
+
+/* ============= UPLOAD ============= */
+.upload-zone{
+  margin:40px 0 56px;
+  border:1.5px dashed var(--border);
+  border-radius:4px;
+  padding:56px 32px;
+  text-align:center;
+  background:linear-gradient(180deg,rgba(247,147,26,0.02),transparent);
+  transition:all .3s ease;
+  cursor:pointer;
+  position:relative;
+  overflow:hidden;
+}
+.upload-zone:hover,.upload-zone.dragging{border-color:var(--accent);background:linear-gradient(180deg,rgba(247,147,26,0.08),transparent)}
+.upload-zone.dragging{transform:scale(1.005)}
+.upload-zone svg{width:48px;height:48px;margin-bottom:16px;color:var(--accent)}
+.upload-zone h3{font-family:'Fraunces',serif;font-weight:400;font-size:28px;letter-spacing:-.01em;margin-bottom:8px}
+.upload-zone p{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-mute);letter-spacing:.05em}
+.upload-zone .btn{
+  display:inline-block;margin-top:24px;padding:12px 28px;
+  background:var(--accent);color:#000;font-family:'JetBrains Mono',monospace;
+  font-size:12px;letter-spacing:.15em;text-transform:uppercase;font-weight:700;
+  border:none;cursor:pointer;border-radius:2px;transition:all .2s
+}
+.upload-zone .btn:hover{background:var(--accent-2);transform:translateY(-1px)}
+#fileInput{display:none}
+
+.expected{margin-top:24px;padding-top:24px;border-top:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-mute);letter-spacing:.05em}
+.expected code{color:var(--accent);padding:2px 6px;background:rgba(247,147,26,.08);border-radius:2px;margin:0 2px}
+
+/* ============= STATUS ============= */
+.status{display:none;margin-bottom:32px;padding:16px 20px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:13px}
+.status.ok{display:block;background:rgba(61,220,151,.08);border-left:3px solid var(--green);color:var(--green)}
+.status.err{display:block;background:rgba(255,90,95,.08);border-left:3px solid var(--red);color:var(--red)}
+
+/* ============= KPI CARDS ============= */
+.kpi-grid{display:none;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:48px}
+.kpi-grid.visible{display:grid}
+.kpi{background:var(--panel);border:1px solid var(--border);padding:24px;border-radius:4px;position:relative;overflow:hidden}
+.kpi::after{content:"";position:absolute;top:0;left:0;width:32px;height:2px;background:var(--accent)}
+.kpi-label{font-family:'JetBrains Mono',monospace;font-size:10px;text-transform:uppercase;letter-spacing:.15em;color:var(--text-mute);margin-bottom:12px}
+.kpi-value{font-family:'Fraunces',serif;font-size:36px;font-weight:400;letter-spacing:-.02em;line-height:1}
+.kpi-unit{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);margin-top:8px;letter-spacing:.05em}
+
+/* ============= CHARTS GRID ============= */
+.charts-section{display:none}
+.charts-section.visible{display:block}
+.section-title{
+  display:flex;align-items:baseline;gap:24px;margin:48px 0 24px;
+}
+.section-title h2{font-family:'Fraunces',serif;font-weight:400;font-size:40px;letter-spacing:-.02em}
+.section-title .num{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);letter-spacing:.2em}
+.section-title .line{flex:1;height:1px;background:var(--border)}
+
+.charts-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:20px}
+.chart-card{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:4px;
+  padding:24px;
+  position:relative;
+  overflow:hidden;
+  transition:border-color .3s ease;
+}
+.chart-card:hover{border-color:#2e3845}
+.chart-card.span-6{grid-column:span 6}
+.chart-card.span-4{grid-column:span 4}
+.chart-card.span-8{grid-column:span 8}
+.chart-card.span-12{grid-column:span 12}
+
+.chart-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;gap:16px}
+.chart-num{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);letter-spacing:.15em}
+.chart-title{font-family:'Fraunces',serif;font-size:20px;font-weight:600;letter-spacing:-.01em;margin-top:4px;line-height:1.2}
+.chart-sub{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-mute);margin-top:6px;letter-spacing:.03em}
+.chart-canvas-wrap{position:relative;height:280px}
+.chart-card.tall .chart-canvas-wrap{height:340px}
+
+.insight{
+  margin-top:16px;padding-top:16px;border-top:1px dashed var(--border);
+  font-size:14px;line-height:1.5;color:var(--text-dim);font-style:italic
+}
+.insight strong{color:var(--text);font-style:normal;font-weight:600}
+
+/* ============= FOOTER ============= */
+footer{margin-top:96px;padding-top:32px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-mute);letter-spacing:.1em}
+
+/* ============= TIME RANGE SLIDER ============= */
+.time-filter{
+  display:none;
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:4px;
+  padding:28px 32px;
+  margin-bottom:32px;
+  position:relative;
+}
+.time-filter.visible{display:block}
+.tf-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;gap:24px;flex-wrap:wrap}
+.tf-label{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--text-mute)}
+.tf-label::before{content:"◐ ";color:var(--accent)}
+.tf-readout{display:flex;align-items:center;gap:16px;font-family:'JetBrains Mono',monospace;font-size:13px}
+.tf-readout .from,.tf-readout .to{color:var(--accent);font-weight:500}
+.tf-readout .arrow{color:var(--text-mute)}
+.tf-readout .count{margin-left:16px;padding-left:16px;border-left:1px solid var(--border);color:var(--text-dim);font-size:11px}
+.tf-reset{
+  font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.15em;text-transform:uppercase;
+  background:transparent;border:1px solid var(--border);color:var(--text-dim);
+  padding:6px 14px;cursor:pointer;border-radius:2px;transition:all .2s
+}
+.tf-reset:hover{border-color:var(--accent);color:var(--accent)}
+
+/* dual range slider */
+.tf-slider{position:relative;height:42px;margin:0 12px}
+.tf-track{
+  position:absolute;top:50%;left:0;right:0;height:4px;
+  background:var(--panel-2);border-radius:2px;transform:translateY(-50%);
+}
+.tf-range{
+  position:absolute;top:50%;height:4px;
+  background:linear-gradient(90deg,var(--accent),var(--accent-2));
+  transform:translateY(-50%);border-radius:2px;
+  box-shadow:0 0 12px rgba(247,147,26,0.4);
+}
+.tf-slider input[type=range]{
+  position:absolute;top:0;left:0;width:100%;height:42px;
+  appearance:none;-webkit-appearance:none;
+  background:transparent;pointer-events:none;outline:none;margin:0;
+}
+.tf-slider input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;
+  width:20px;height:20px;border-radius:50%;
+  background:var(--bg);border:2px solid var(--accent);
+  cursor:grab;pointer-events:auto;
+  box-shadow:0 2px 8px rgba(0,0,0,0.5), 0 0 0 4px rgba(247,147,26,0.1);
+  transition:transform .15s, box-shadow .15s;
+}
+.tf-slider input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.15)}
+.tf-slider input[type=range]::-webkit-slider-thumb:active{cursor:grabbing;transform:scale(1.2);box-shadow:0 2px 12px rgba(0,0,0,0.6), 0 0 0 6px rgba(247,147,26,0.2)}
+.tf-slider input[type=range]::-moz-range-thumb{
+  width:20px;height:20px;border-radius:50%;
+  background:var(--bg);border:2px solid var(--accent);
+  cursor:grab;pointer-events:auto;
+  box-shadow:0 2px 8px rgba(0,0,0,0.5);
+}
+.tf-ticks{
+  display:flex;justify-content:space-between;margin-top:8px;padding:0 4px;
+  font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-mute);letter-spacing:.05em
+}
+
+/* ============= RESPONSIVE ============= */
+@media(max-width:900px){
+  .hero{grid-template-columns:1fr;gap:32px}
+  .hero-right{text-align:left}
+  .kpi-grid.visible{grid-template-columns:repeat(2,1fr)}
+  .chart-card.span-6,.chart-card.span-4,.chart-card.span-8{grid-column:span 12}
+  .wrap{padding:32px 20px 64px}
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- NAV -->
+  <nav>
+    <div class="logo">
+      <span class="dot"></span>
+      <span>Bloco<strong style="color:var(--text);font-weight:700">Insights</strong></span>
+    </div>
+    <div class="nav-meta">v1.0 · análise on-chain</div>
+  </nav>
+
+  <!-- HERO -->
+  <header class="hero">
+    <div>
+      <div class="eyebrow">Análise de Mineração · Bitcoin</div>
+      <h1>Decifre <em>blocos</em><span class="slash">,</span><br>revele <em>padrões</em>.</h1>
+      <p class="lede">
+        Carregue um arquivo Excel com dados de blocos minerados e gere oito visualizações
+        independentes para interpretar taxas, comportamento temporal e a economia entre pools.
+      </p>
+    </div>
+    <div class="hero-right">
+      <div class="row"><span>AUTOR</span><span>Isra Junior</span></div>
+      <div class="row"><span>CONTATO</span><span><a href="mailto:isralklink@gmail.com" style="color:var(--accent);text-decoration:none">isralklink@gmail.com</a></span></div>
+      <div class="row"><span>FORMATO</span><span>.xlsx · .xls · .csv</span></div>
+      <div class="row"><span>GRÁFICOS</span><span>8</span></div>
+      <div class="row"><span>PROCESSAMENTO</span><span>100% local</span></div>
+    </div>
+  </header>
+
+  <!-- UPLOAD -->
+  <div class="upload-zone" id="dropZone">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+    </svg>
+    <h3>Solte seu arquivo aqui</h3>
+    <p>ou clique para selecionar · .xlsx, .xls, .csv</p>
+    <button class="btn" id="selectBtn">Selecionar arquivo</button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+    <div class="expected">
+      colunas esperadas: <code>Bloco</code> <code>Taxa em BTC</code> <code>Taxa em USD</code> <code>Data e horario</code> <code>Minerador</code>
+    </div>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid" id="kpiGrid">
+    <div class="kpi"><div class="kpi-label">Blocos analisados</div><div class="kpi-value" id="kpi-blocks">—</div><div class="kpi-unit">registros</div></div>
+    <div class="kpi"><div class="kpi-label">Taxa total arrecadada</div><div class="kpi-value" id="kpi-btc">—</div><div class="kpi-unit">BTC</div></div>
+    <div class="kpi"><div class="kpi-label">Valor em dólar</div><div class="kpi-value" id="kpi-usd">—</div><div class="kpi-unit">USD</div></div>
+    <div class="kpi"><div class="kpi-label">Mineradores únicos</div><div class="kpi-value" id="kpi-miners">—</div><div class="kpi-unit">pools</div></div>
+  </div>
+
+  <!-- TIME FILTER -->
+  <div class="time-filter" id="timeFilter">
+    <div class="tf-head">
+      <div class="tf-label">Filtro de período</div>
+      <div class="tf-readout">
+        <span class="from" id="tfFrom">—</span>
+        <span class="arrow">→</span>
+        <span class="to" id="tfTo">—</span>
+        <span class="count" id="tfCount">— blocos</span>
+      </div>
+      <button class="tf-reset" id="tfReset">Resetar</button>
+    </div>
+    <div class="tf-slider" id="tfSlider">
+      <div class="tf-track"></div>
+      <div class="tf-range" id="tfRange"></div>
+      <input type="range" id="tfMin" min="0" max="100" value="0" step="1" />
+      <input type="range" id="tfMax" min="0" max="100" value="100" step="1" />
+    </div>
+    <div class="tf-ticks">
+      <span id="tfTickStart">—</span>
+      <span id="tfTickEnd">—</span>
+    </div>
+  </div>
+
+  <!-- CHARTS -->
+  <section class="charts-section" id="chartsSection">
+
+    <div class="section-title">
+      <span class="num">[01—08]</span>
+      <h2>Painel de gráficos</h2>
+      <span class="line"></span>
+    </div>
+
+    <div class="charts-grid">
+
+      <!-- 1 -->
+      <div class="chart-card span-8 tall">
+        <div class="chart-head">
+          <div>
+            <div class="chart-num">01 / Série temporal</div>
+            <div class="chart-title">Taxas em USD ao longo do tempo</div>
+            <div class="chart-sub">Cada ponto representa um bloco minerado</div>
+          </div>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="chart1"></canvas></div>
+        <div class="insight" id="insight1">—</div>
+      </div>
+
+      <!-- 2 -->
+      <div class="chart-card span-4 tall">
+        <div class="chart-head">
+          <div>
+            <div class="chart-num">02 / Ranking</div>
+            <div class="chart-title">Top 10 mineradores</div>
+            <div class="chart-sub">Por número de blocos</div>
+          </div>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="chart2"></canvas></div>
+        <div class="insight" id="insight2">—</div>
+      </div>
+
+      <!-- 3 -->
+      <div class="chart-card span-4">
+        <div class="chart-head">
+          <div>
+            <div class="chart-num">03 / Distribuição</div>
+            <div class="chart-title">Market share das pools</div>
+            <div class="chart-sub">% sobre o total de blocos</div>
+          </div>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="chart3"></canvas></div>
+        <div class="insight" id="insight3">—</div>
+      </div>
+
+      <!-- 4 -->
+      <div class="chart-card span-8">
+        <div class="chart-head">
+          <div>
+            <div class="chart-num">04 / Receita por pool</div>
+            <div class="chart-title">Taxas acumuladas (BTC) por minerador</div>
+            <div class="chart-sub">Soma das taxas de cada pool</div>
+          </div>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="chart4"></canvas></div>
+        <div class="insight" id="insight4">—</div>
+      </div>
+
+      <!-- 5 -->
+      <div class="chart-card span-6">
+        <div class="chart-head">
+          <div>
+            <div class="chart-num">05 / Histograma</div>
+            <div class="chart-title">Distribuição das taxas (BTC)</div>
+            <div class="chart-sub">Frequência por faixa de valor</div>
+          </div>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="chart5"></canvas></div>
+        <div class="insight" id="insight5">—</div>
+      </div>
+
+      <!-- 6 -->
+      <div class="chart-card span-6">
+        <div class="chart-head">
+          <div>
+            <div class="chart-num">06 / Sazonalidade</div>
+            <div class="chart-title">Blocos por hora do dia</div>
+            <div class="chart-sub">Padrão horário (UTC)</div>
+          </div>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="chart6"></canvas></div>
+        <div class="insight" id="insight6">—</div>
+      </div>
+
+      <!-- 7 -->
+      <div class="chart-card span-6">
+        <div class="chart-head">
+          <div>
+            <div class="chart-num">07 / Calendário</div>
+            <div class="chart-title">Blocos por dia da semana</div>
+            <div class="chart-sub">Distribuição semanal</div>
+          </div>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="chart7"></canvas></div>
+        <div class="insight" id="insight7">—</div>
+      </div>
+
+      <!-- 8 -->
+      <div class="chart-card span-6">
+        <div class="chart-head">
+          <div>
+            <div class="chart-num">08 / Tendência</div>
+            <div class="chart-title">Média móvel diária de taxas</div>
+            <div class="chart-sub">Suavização 7 blocos · USD</div>
+          </div>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="chart8"></canvas></div>
+        <div class="insight" id="insight8">—</div>
+      </div>
+
+    </div>
+  </section>
+
+  <footer>
+    <span>BLOCOINSIGHTS · 2026 · por <strong style="color:var(--text);font-weight:700">Isra Junior</strong></span>
+    <span>contato: <a href="mailto:isralklink@gmail.com" style="color:var(--accent);text-decoration:none">isralklink@gmail.com</a></span>
+  </footer>
+
+</div>
+
+<script>
+/* ============ CHART.JS GLOBAL DEFAULTS ============ */
+Chart.defaults.color = '#8a94a3';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.05)';
+Chart.defaults.font.family = "'JetBrains Mono', monospace";
+Chart.defaults.font.size = 11;
+
+const COLORS = ['#f7931a','#6cb8ff','#3ddc97','#b388ff','#ff8fb1','#ffd166','#4ecdc4','#ff5a5f','#a0e7e5','#fbc8d4'];
+
+const fmt = {
+  int: n => new Intl.NumberFormat('pt-BR').format(Math.round(n)),
+  btc: n => n.toFixed(4),
+  usd: n => '$' + new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0}).format(n),
+  usdShort: n => {
+    if(n>=1e6)return '$'+(n/1e6).toFixed(1)+'M';
+    if(n>=1e3)return '$'+(n/1e3).toFixed(1)+'K';
+    return '$'+n.toFixed(0);
+  }
+};
+
+// Formatador de datas independente de adaptador externo
+function formatDate(d, mode){
+  if(!(d instanceof Date) || isNaN(d.getTime())) return '';
+  const dd = String(d.getDate()).padStart(2,'0');
+  const mm = String(d.getMonth()+1).padStart(2,'0');
+  const yy = d.getFullYear();
+  const hh = String(d.getHours()).padStart(2,'0');
+  const mi = String(d.getMinutes()).padStart(2,'0');
+  if(mode === 'full') return `${dd}/${mm}/${yy} ${hh}:${mi}`;
+  return `${dd}/${mm}`;
+}
+
+let charts = {};
+let allData = [];   // dataset original (ordenado por data)
+let filterDebounce = null;
+
+/* ============ TIME RANGE SLIDER ============ */
+function setupTimeFilter(){
+  if(!allData.length) return;
+  const tf = document.getElementById('timeFilter');
+  const minInput = document.getElementById('tfMin');
+  const maxInput = document.getElementById('tfMax');
+  const rangeBar = document.getElementById('tfRange');
+  const fromEl = document.getElementById('tfFrom');
+  const toEl = document.getElementById('tfTo');
+  const countEl = document.getElementById('tfCount');
+  const tickStart = document.getElementById('tfTickStart');
+  const tickEnd = document.getElementById('tfTickEnd');
+  const resetBtn = document.getElementById('tfReset');
+
+  // O slider opera por ÍNDICE no array ordenado por data.
+  // Isso garante distribuição uniforme do controle pelo dataset.
+  const N = allData.length - 1;
+  minInput.min = 0; minInput.max = N; minInput.value = 0; minInput.step = 1;
+  maxInput.min = 0; maxInput.max = N; maxInput.value = N; maxInput.step = 1;
+
+  tickStart.textContent = formatDate(allData[0].date, 'full');
+  tickEnd.textContent = formatDate(allData[N].date, 'full');
+  tf.classList.add('visible');
+
+  function update(){
+    let lo = parseInt(minInput.value, 10);
+    let hi = parseInt(maxInput.value, 10);
+    // Garante que min nunca passe do max (e vice-versa)
+    if(lo > hi - 1){ 
+      if(this === minInput) { lo = hi - 1; minInput.value = lo; }
+      else { hi = lo + 1; maxInput.value = hi; }
+    }
+    if(lo < 0) lo = 0;
+    if(hi > N) hi = N;
+
+    // Atualiza a barra colorida visualmente
+    const loPct = (lo / N) * 100;
+    const hiPct = (hi / N) * 100;
+    rangeBar.style.left = loPct + '%';
+    rangeBar.style.width = (hiPct - loPct) + '%';
+
+    // Readout
+    fromEl.textContent = formatDate(allData[lo].date, 'full');
+    toEl.textContent = formatDate(allData[hi].date, 'full');
+    const filtered = allData.slice(lo, hi + 1);
+    countEl.textContent = fmt.int(filtered.length) + ' blocos';
+
+    // Re-renderiza com debounce para performance ao arrastar
+    clearTimeout(filterDebounce);
+    filterDebounce = setTimeout(()=> renderAll(filtered), 80);
+  }
+
+  minInput.oninput = function(){ update.call(this); };
+  maxInput.oninput = function(){ update.call(this); };
+  resetBtn.onclick = ()=>{
+    minInput.value = 0;
+    maxInput.value = N;
+    update();
+  };
+
+  update();
+}
+
+/* ============ FILE HANDLING ============ */
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const selectBtn = document.getElementById('selectBtn');
+const status = document.getElementById('status');
+
+selectBtn.addEventListener('click', e=>{ e.stopPropagation(); fileInput.click(); });
+dropZone.addEventListener('click', ()=> fileInput.click());
+fileInput.addEventListener('change', e=>{ if(e.target.files[0]) handleFile(e.target.files[0]); });
+
+['dragenter','dragover'].forEach(evt=> dropZone.addEventListener(evt, e=>{
+  e.preventDefault(); dropZone.classList.add('dragging');
+}));
+['dragleave','drop'].forEach(evt=> dropZone.addEventListener(evt, e=>{
+  e.preventDefault(); dropZone.classList.remove('dragging');
+}));
+dropZone.addEventListener('drop', e=>{
+  const file = e.dataTransfer.files[0];
+  if(file) handleFile(file);
+});
+
+function showStatus(msg, type){
+  status.className = 'status ' + type;
+  status.textContent = msg;
+}
+
+function handleFile(file){
+  // CRÍTICO: destruir TODOS os charts antes de qualquer coisa.
+  // Se a leitura falhar no meio do caminho, não queremos canvas órfãos.
+  ['chart1','chart2','chart3','chart4','chart5','chart6','chart7','chart8'].forEach(id => {
+    const existing = Chart.getChart(id);
+    if(existing) existing.destroy();
+  });
+  charts = {};
+
+  const reader = new FileReader();
+  const isCSV = /\.csv$/i.test(file.name);
+  
+  reader.onload = e => {
+    try{
+      let rows;
+      if(isCSV){
+        // Parse CSV — tenta UTF-8; se aparecer caractere de replacement, refaz como windows-1252
+        const bytes = new Uint8Array(e.target.result);
+        let text = new TextDecoder('utf-8').decode(bytes);
+        if(text.includes('\uFFFD')){
+          text = new TextDecoder('windows-1252').decode(bytes);
+        }
+        const firstLine = text.split('\n')[0];
+        // Detectar separador: tab, ponto-e-vírgula, ou vírgula (nessa ordem de prioridade)
+        const tabs = (firstLine.match(/\t/g)||[]).length;
+        const semis = (firstLine.match(/;/g)||[]).length;
+        const commas = (firstLine.match(/,/g)||[]).length;
+        let sep = ',';
+        if(tabs >= semis && tabs >= commas && tabs > 0) sep = '\t';
+        else if(semis > commas) sep = ';';
+        const wb = XLSX.read(text, {type:'string', FS:sep, raw:false});
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        rows = XLSX.utils.sheet_to_json(sheet, {raw:false});
+      } else {
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, {type:'array', cellDates:true});
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        rows = XLSX.utils.sheet_to_json(sheet, {raw:false, dateNF:'yyyy-mm-dd hh:mm:ss'});
+      }
+      
+      if(!rows.length) throw new Error("Planilha vazia");
+
+      // Normalizar nomes (case-insensitive, sem acento)
+      const norm = s => s.toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+      const keys = Object.keys(rows[0]);
+      const findKey = (...candidates) => {
+        for(const c of candidates){
+          const cn = norm(c);
+          const k = keys.find(k => norm(k) === cn || norm(k).includes(cn));
+          if(k) return k;
+        }
+        return null;
+      };
+      const kBloco = findKey('bloco','block');
+      const kBtc = findKey('taxa em btc','btc');
+      const kUsd = findKey('taxa em usd','usd');
+      const kData = findKey('data e horario','data','date');
+      const kPool = findKey('minerador','pool','miner');
+
+      if(!kBtc || !kUsd || !kData || !kPool){
+        throw new Error("Não encontrei as colunas esperadas. Colunas detectadas: " + keys.join(', '));
+      }
+
+      // Parser numérico tolerante: aceita "0.123", "0,123", "1.234,56" (BR) e "1,234.56" (US)
+      const parseNum = v => {
+        if(v === null || v === undefined || v === '') return 0;
+        if(typeof v === 'number') return v;
+        let s = String(v).trim();
+        // Se tem vírgula E ponto, o último decimal é o separador decimal
+        if(s.includes(',') && s.includes('.')){
+          if(s.lastIndexOf(',') > s.lastIndexOf('.')){
+            s = s.replace(/\./g,'').replace(',','.');  // BR: 1.234,56
+          } else {
+            s = s.replace(/,/g,'');  // US: 1,234.56
+          }
+        } else if(s.includes(',')){
+          // Só vírgula → assumir decimal BR
+          s = s.replace(',','.');
+        }
+        const n = parseFloat(s);
+        return isNaN(n) ? 0 : n;
+      };
+
+      // Parser de data tolerante (ISO, BR dd/mm/yyyy, timestamp Excel)
+      const parseDate = v => {
+        if(v instanceof Date) return v;
+        if(typeof v === 'number') return new Date((v - 25569) * 86400 * 1000);  // serial Excel
+        const s = String(v).trim();
+        // dd/mm/yyyy hh:mm:ss
+        const br = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+        if(br){
+          return new Date(+br[3], +br[2]-1, +br[1], +(br[4]||0), +(br[5]||0), +(br[6]||0));
+        }
+        return new Date(s);
+      };
+
+      const data2 = rows.map(r => ({
+        bloco: r[kBloco],
+        btc: parseNum(r[kBtc]),
+        usd: parseNum(r[kUsd]),
+        date: parseDate(r[kData]),
+        pool: (r[kPool] || 'Unknown').toString().trim()
+      })).filter(r => r.date instanceof Date && !isNaN(r.date.getTime()));
+
+      if(!data2.length) throw new Error("Nenhuma linha válida após o parsing. Verifique o formato da coluna de data.");
+      
+      showStatus(`✓ ${data2.length} blocos carregados de "${file.name}"`, 'ok');
+      
+      // Guarda os dados ordenados por data para uso pelo slider
+      allData = data2.sort((a,b)=>a.date-b.date);
+      setupTimeFilter();
+      renderAll(allData);
+      
+      setTimeout(()=> document.getElementById('kpiGrid').scrollIntoView({behavior:'smooth',block:'start'}), 100);
+    }catch(err){
+      console.error(err);
+      showStatus('✗ Erro ao ler arquivo: ' + err.message, 'err');
+    }
+  };
+  
+  if(isCSV) reader.readAsArrayBuffer(file);  // lemos como bytes e decodificamos UTF-8 dentro
+  else reader.readAsArrayBuffer(file);
+}
+
+/* ============ MAIN RENDER ============ */
+function renderAll(data){
+  // Destruir charts antigos antes de reconstruir
+  // (necessário tanto para upload novo quanto para filtro de período)
+  ['chart1','chart2','chart3','chart4','chart5','chart6','chart7','chart8'].forEach(id => {
+    const existing = Chart.getChart(id);
+    if(existing) existing.destroy();
+  });
+  charts = {};
+
+  if(!data.length){
+    // Período sem blocos — limpa KPIs mas mantém UI
+    document.getElementById('kpi-blocks').textContent = '0';
+    document.getElementById('kpi-btc').textContent = '0';
+    document.getElementById('kpi-usd').textContent = '$0';
+    document.getElementById('kpi-miners').textContent = '0';
+    return;
+  }
+
+  // KPIs
+  const totalBtc = data.reduce((s,r)=>s+r.btc,0);
+  const totalUsd = data.reduce((s,r)=>s+r.usd,0);
+  const pools = [...new Set(data.map(r=>r.pool))];
+  document.getElementById('kpi-blocks').textContent = fmt.int(data.length);
+  document.getElementById('kpi-btc').textContent = totalBtc.toFixed(2);
+  document.getElementById('kpi-usd').textContent = fmt.usdShort(totalUsd);
+  document.getElementById('kpi-miners').textContent = pools.length;
+  document.getElementById('kpiGrid').classList.add('visible');
+  document.getElementById('chartsSection').classList.add('visible');
+
+  buildChart1(data);
+  buildChart2(data);
+  buildChart3(data);
+  buildChart4(data);
+  buildChart5(data);
+  buildChart6(data);
+  buildChart7(data);
+  buildChart8(data);
+}
+
+/* ============ COMMON OPTIONS ============ */
+const commonOpts = {
+  responsive:true, maintainAspectRatio:false,
+  plugins:{
+    legend:{labels:{font:{size:11},color:'#8a94a3'}},
+    tooltip:{
+      backgroundColor:'#0b0d10',borderColor:'#2e3845',borderWidth:1,
+      titleColor:'#f7931a',bodyColor:'#e9ecef',padding:12,
+      titleFont:{family:"'JetBrains Mono', monospace",size:11},
+      bodyFont:{family:"'JetBrains Mono', monospace",size:11}
+    }
+  },
+  scales:{
+    x:{grid:{color:'rgba(255,255,255,0.04)',drawBorder:false},ticks:{color:'#5b6573'}},
+    y:{grid:{color:'rgba(255,255,255,0.04)',drawBorder:false},ticks:{color:'#5b6573'}}
+  }
+};
+
+/* ============ CHART 1 — Série temporal USD ============ */
+function buildChart1(data){
+  const sorted = [...data].sort((a,b)=>a.date-b.date);
+  // Em vez de eixo type:'time' (que precisa de adapter), usamos índice como X
+  // e formatamos os ticks manualmente a partir da data.
+  const labels = sorted.map(r => formatDate(r.date, 'short'));
+  const values = sorted.map(r => r.usd);
+  
+  charts.c1 = new Chart(document.getElementById('chart1'),{
+    type:'line',
+    data:{
+      labels,
+      datasets:[{
+        label:'Taxa (USD)',
+        data:values,
+        backgroundColor:'rgba(247,147,26,0.5)',
+        borderColor:'rgba(247,147,26,0.8)',
+        borderWidth:1,
+        pointRadius:1.5,
+        pointHoverRadius:5,
+        pointBackgroundColor:'#f7931a',
+        showLine:false  // só pontos, simulando scatter
+      }]
+    },
+    options:{
+      ...commonOpts,
+      plugins:{
+        ...commonOpts.plugins,
+        legend:{display:false},
+        tooltip:{...commonOpts.plugins.tooltip,
+          callbacks:{
+            title:items=>{
+              const r = sorted[items[0].dataIndex];
+              return formatDate(r.date, 'full');
+            },
+            label:ctx=>'$' + ctx.parsed.y.toFixed(2)
+          }
+        }
+      },
+      scales:{
+        x:{
+          grid:{color:'rgba(255,255,255,0.04)'},
+          ticks:{color:'#5b6573',maxTicksLimit:10,autoSkip:true,maxRotation:0}
+        },
+        y:{
+          title:{display:true,text:'USD',color:'#5b6573',font:{size:10}},
+          grid:{color:'rgba(255,255,255,0.04)'},
+          ticks:{color:'#5b6573',callback:v=>'$'+v}
+        }
+      }
+    }
+  });
+
+  const max = Math.max(...data.map(r=>r.usd));
+  const avg = data.reduce((s,r)=>s+r.usd,0)/data.length;
+  document.getElementById('insight1').innerHTML = 
+    `Pico de <strong>${fmt.usd(max)}</strong> em uma única taxa; média de <strong>${fmt.usd(avg)}</strong> por bloco.`;
+}
+
+/* ============ CHART 2 — Top 10 mineradores ============ */
+function buildChart2(data){
+  const counts = {};
+  data.forEach(r => counts[r.pool] = (counts[r.pool]||0)+1);
+  const top = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,10);
+
+  charts.c2 = new Chart(document.getElementById('chart2'),{
+    type:'bar',
+    data:{
+      labels:top.map(t=>t[0]),
+      datasets:[{
+        data:top.map(t=>t[1]),
+        backgroundColor:top.map((_,i)=>COLORS[i%COLORS.length]),
+        borderWidth:0,borderRadius:2
+      }]
+    },
+    options:{
+      ...commonOpts,indexAxis:'y',
+      plugins:{...commonOpts.plugins,legend:{display:false}},
+      scales:{
+        x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#5b6573'}},
+        y:{grid:{display:false},ticks:{color:'#8a94a3',font:{size:10}}}
+      }
+    }
+  });
+
+  document.getElementById('insight2').innerHTML = 
+    `<strong>${top[0][0]}</strong> lidera com <strong>${fmt.int(top[0][1])}</strong> blocos minerados.`;
+}
+
+/* ============ CHART 3 — Market share (doughnut) ============ */
+function buildChart3(data){
+  const counts = {};
+  data.forEach(r => counts[r.pool] = (counts[r.pool]||0)+1);
+  const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+  const top = sorted.slice(0,7);
+  const others = sorted.slice(7).reduce((s,e)=>s+e[1],0);
+  const labels = top.map(t=>t[0]);
+  const values = top.map(t=>t[1]);
+  if(others>0){ labels.push('Outros'); values.push(others); }
+
+  charts.c3 = new Chart(document.getElementById('chart3'),{
+    type:'doughnut',
+    data:{
+      labels,
+      datasets:[{
+        data:values,
+        backgroundColor:labels.map((_,i)=>COLORS[i%COLORS.length]),
+        borderColor:'#151a21',borderWidth:2
+      }]
+    },
+    options:{
+      ...commonOpts,
+      cutout:'62%',
+      plugins:{
+        ...commonOpts.plugins,
+        legend:{position:'right',labels:{boxWidth:10,font:{size:10}}}
+      },
+      scales:{}
+    }
+  });
+
+  const top1Pct = (values[0]/data.length*100).toFixed(1);
+  document.getElementById('insight3').innerHTML = 
+    `<strong>${labels[0]}</strong> detém <strong>${top1Pct}%</strong> do mercado no período.`;
+}
+
+/* ============ CHART 4 — BTC acumulado por pool ============ */
+function buildChart4(data){
+  const totals = {};
+  data.forEach(r => totals[r.pool] = (totals[r.pool]||0)+r.btc);
+  const top = Object.entries(totals).sort((a,b)=>b[1]-a[1]).slice(0,12);
+
+  charts.c4 = new Chart(document.getElementById('chart4'),{
+    type:'bar',
+    data:{
+      labels:top.map(t=>t[0]),
+      datasets:[{
+        label:'BTC acumulado',
+        data:top.map(t=>t[1]),
+        backgroundColor:'rgba(247,147,26,0.7)',
+        borderColor:'#f7931a',borderWidth:1,
+        borderRadius:2
+      }]
+    },
+    options:{
+      ...commonOpts,
+      plugins:{...commonOpts.plugins,legend:{display:false}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#8a94a3',font:{size:10},maxRotation:45,minRotation:45}},
+        y:{title:{display:true,text:'BTC',color:'#5b6573',font:{size:10}},
+           grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#5b6573'}}
+      }
+    }
+  });
+
+  document.getElementById('insight4').innerHTML = 
+    `<strong>${top[0][0]}</strong> arrecadou o maior volume: <strong>${top[0][1].toFixed(2)} BTC</strong> em taxas.`;
+}
+
+/* ============ CHART 5 — Histograma de taxas (BTC) ============ */
+function buildChart5(data){
+  const values = data.map(r=>r.btc).filter(v=>v>0);
+  const max = Math.max(...values);
+  const bins = 20;
+  const step = max / bins;
+  const counts = new Array(bins).fill(0);
+  values.forEach(v => {
+    const i = Math.min(Math.floor(v/step), bins-1);
+    counts[i]++;
+  });
+  const labels = counts.map((_,i)=> (i*step).toFixed(2));
+
+  charts.c5 = new Chart(document.getElementById('chart5'),{
+    type:'bar',
+    data:{
+      labels,
+      datasets:[{
+        data:counts,
+        backgroundColor:'rgba(108,184,255,0.6)',
+        borderColor:'#6cb8ff',borderWidth:1,
+        borderRadius:1,categoryPercentage:1,barPercentage:1
+      }]
+    },
+    options:{
+      ...commonOpts,
+      plugins:{...commonOpts.plugins,legend:{display:false},
+        tooltip:{...commonOpts.plugins.tooltip,
+          callbacks:{title:items=>`≥ ${items[0].label} BTC`}}},
+      scales:{
+        x:{title:{display:true,text:'Taxa em BTC',color:'#5b6573',font:{size:10}},
+           grid:{display:false},ticks:{color:'#5b6573',font:{size:9},maxRotation:0,autoSkip:true,maxTicksLimit:10}},
+        y:{title:{display:true,text:'Frequência',color:'#5b6573',font:{size:10}},
+           grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#5b6573'}}
+      }
+    }
+  });
+
+  const median = [...values].sort((a,b)=>a-b)[Math.floor(values.length/2)];
+  const zeroes = data.filter(r=>r.btc===0).length;
+  document.getElementById('insight5').innerHTML = 
+    `Mediana em <strong>${median.toFixed(4)} BTC</strong>; <strong>${zeroes}</strong> blocos sem taxa (vazios).`;
+}
+
+/* ============ CHART 6 — Blocos por hora ============ */
+function buildChart6(data){
+  const hours = new Array(24).fill(0);
+  data.forEach(r => hours[r.date.getUTCHours()]++);
+
+  charts.c6 = new Chart(document.getElementById('chart6'),{
+    type:'line',
+    data:{
+      labels:hours.map((_,i)=>i.toString().padStart(2,'0')+'h'),
+      datasets:[{
+        data:hours,
+        borderColor:'#3ddc97',backgroundColor:'rgba(61,220,151,0.12)',
+        fill:true,tension:0.35,borderWidth:2,
+        pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:'#3ddc97'
+      }]
+    },
+    options:{
+      ...commonOpts,
+      plugins:{...commonOpts.plugins,legend:{display:false}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#5b6573',font:{size:9},maxTicksLimit:12}},
+        y:{title:{display:true,text:'Blocos',color:'#5b6573',font:{size:10}},
+           grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#5b6573'}}
+      }
+    }
+  });
+
+  const maxH = hours.indexOf(Math.max(...hours));
+  document.getElementById('insight6').innerHTML = 
+    `Maior atividade às <strong>${maxH.toString().padStart(2,'0')}h UTC</strong> (${hours[maxH]} blocos).`;
+}
+
+/* ============ CHART 7 — Por dia da semana ============ */
+function buildChart7(data){
+  const days = new Array(7).fill(0);
+  const labels = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  data.forEach(r => days[r.date.getUTCDay()]++);
+
+  charts.c7 = new Chart(document.getElementById('chart7'),{
+    type:'bar',
+    data:{
+      labels,
+      datasets:[{
+        data:days,
+        backgroundColor:days.map((_,i)=> COLORS[i%COLORS.length]+'cc'),
+        borderColor:days.map((_,i)=> COLORS[i%COLORS.length]),
+        borderWidth:1,borderRadius:3
+      }]
+    },
+    options:{
+      ...commonOpts,
+      plugins:{...commonOpts.plugins,legend:{display:false}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#8a94a3'}},
+        y:{title:{display:true,text:'Blocos',color:'#5b6573',font:{size:10}},
+           grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#5b6573'}}
+      }
+    }
+  });
+
+  const maxD = days.indexOf(Math.max(...days));
+  document.getElementById('insight7').innerHTML = 
+    `<strong>${labels[maxD]}</strong> concentra mais blocos no período (${days[maxD]}).`;
+}
+
+/* ============ CHART 8 — Média móvel ============ */
+function buildChart8(data){
+  const sorted = [...data].sort((a,b)=>a.date-b.date);
+  const window = 7;
+  const labels = [];
+  const values = [];
+  const fullDates = [];
+  for(let i=window-1;i<sorted.length;i++){
+    let sum=0;
+    for(let j=0;j<window;j++) sum += sorted[i-j].usd;
+    labels.push(formatDate(sorted[i].date, 'short'));
+    values.push(sum/window);
+    fullDates.push(sorted[i].date);
+  }
+
+  charts.c8 = new Chart(document.getElementById('chart8'),{
+    type:'line',
+    data:{
+      labels,
+      datasets:[{
+        label:`Média móvel (${window})`,
+        data:values,
+        borderColor:'#b388ff',
+        backgroundColor:'rgba(179,136,255,0.10)',
+        fill:true,tension:0.3,borderWidth:2,
+        pointRadius:0,pointHoverRadius:4
+      }]
+    },
+    options:{
+      ...commonOpts,
+      plugins:{
+        ...commonOpts.plugins,
+        legend:{display:false},
+        tooltip:{...commonOpts.plugins.tooltip,
+          callbacks:{
+            title:items=> formatDate(fullDates[items[0].dataIndex], 'full'),
+            label:ctx=>'$' + ctx.parsed.y.toFixed(2)
+          }
+        }
+      },
+      scales:{
+        x:{
+          grid:{color:'rgba(255,255,255,0.04)'},
+          ticks:{color:'#5b6573',maxTicksLimit:8,autoSkip:true,maxRotation:0}
+        },
+        y:{
+          title:{display:true,text:'USD (média)',color:'#5b6573',font:{size:10}},
+          grid:{color:'rgba(255,255,255,0.04)'},
+          ticks:{color:'#5b6573',callback:v=>'$'+v.toFixed(0)}
+        }
+      }
+    }
+  });
+
+  const first = values[0] || 0;
+  const last = values[values.length-1] || 0;
+  const change = first > 0 ? ((last-first)/first*100).toFixed(1) : 0;
+  const arrow = change >= 0 ? '↑' : '↓';
+  document.getElementById('insight8').innerHTML = 
+    `Tendência do período: <strong>${arrow} ${Math.abs(change)}%</strong> entre o início e o fim da janela.`;
+}
+
+</script>
+</body>
+</html>
